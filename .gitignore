@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+*.so
+
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# 测试与缓存
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# 凭据与本地文件 —— 绝不能提交
+.gh_token
+.env
+*.local
+
+# WorkBuddy 内部数据
+.workbuddy/
+
+# 工具产物
+*.td
+*.td.cfg
+*_partial.mp4
+*.inj.mp4
+*.trim.mp4
+*.cut.mp4
+*.h264
