@@ -23,7 +23,6 @@ classifiers = [
     "Topic :: Multimedia :: Video",
     "Topic :: Utilities",
 ]
-dependencies = []
 
 [project.optional-dependencies]
 gui = []

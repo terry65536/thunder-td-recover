@@ -351,6 +351,7 @@ class TdRecoverApp(tk.Tk):
         return {
             "ok": result.ok, "output": result.output,
             "message": result.message, "real_duration": result.real_duration,
+            "reason": result.reason,
             "strategy": result.strategy.value if result.strategy else None,
         }
 
