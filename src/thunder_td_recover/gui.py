@@ -9,8 +9,8 @@ from __future__ import annotations
 import os
 import queue
 import threading
-import traceback
 import tkinter as tk
+import traceback
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
@@ -241,9 +241,10 @@ class TdRecoverApp(tk.Tk):
             self._log(f"参考文件: {path}")
 
     def _on_doctor(self) -> None:
-        from .cli import main as cli_main
-        from io import StringIO
         import contextlib
+        from io import StringIO
+
+        from .cli import main as cli_main
         buf = StringIO()
         with contextlib.redirect_stdout(buf):
             cli_main(["doctor"])

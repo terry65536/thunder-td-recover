@@ -43,6 +43,8 @@ class RecoverResult:
     strategy: RecoveryStrategy | None = None
     message: str = ""
     real_duration: float | None = None
+    reason: str = ""
+    """选择该策略的原因（用于展示给用户）。"""
 
     @property
     def size(self) -> int:
@@ -465,7 +467,7 @@ def recover(src: str, out: str | None = None, reference: str | None = None,
 
     ok, msg = impl(src, out, **kwargs)
     duration = probe_real_duration(out) if ok and os.path.exists(out) else None
-    return RecoverResult(ok, out if ok else None, chosen, msg, duration)
+    return RecoverResult(ok, out if ok else None, chosen, msg, duration, reason)
 
 
 def default_output_name(src: str) -> str:

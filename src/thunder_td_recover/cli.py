@@ -158,6 +158,7 @@ def _make(path: str, args: argparse.Namespace) -> int:
         print(json.dumps({
             "ok": result.ok, "output": result.output,
             "strategy": result.strategy.value if result.strategy else None,
+            "reason": result.reason,
             "real_duration": result.real_duration, "message": result.message,
         }, ensure_ascii=False, indent=2))
         return 0 if result.ok else 2
