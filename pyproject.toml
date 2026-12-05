@@ -7,7 +7,7 @@ name = "thunder-td-recover"
 version = "1.0.0"
 description = "从迅雷 .td 临时文件中恢复已下载的可播放视频片段"
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [{ name = "tdrecover contributors" }]
 keywords = ["thunder", "xunlei", "td", "ffmpeg", "mp4", "video", "recovery"]
@@ -47,7 +47,7 @@ pythonpath = ["src"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py38"
+target-version = "py39"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B"]

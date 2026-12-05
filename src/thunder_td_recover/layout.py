@@ -13,8 +13,8 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Sequence
 
 # 扫描粒度。64KB 对绝大多数视频都合适：既能分辨空洞，又不会太慢。
 DEFAULT_BLOCK = 64 << 10

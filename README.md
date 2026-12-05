@@ -43,13 +43,15 @@ pip install -e .
 
 **依赖**：
 
-- Python 3.8+
-- **ffmpeg**（强烈建议）——
-  - Windows: `winget install Gyan.FFmpeg`
-  - macOS: `brew install ffmpeg`
-  - Linux: `apt install ffmpeg`
+- Python 3.9+
+- **ffmpeg**（强烈建议）—— 工具会自动探测，两种方式任选：
+  - `pip install imageio-ffmpeg` —— 跨平台、自带二进制，无需系统包管理器
+  - 或装系统版本：Windows `winget install Gyan.FFmpeg` / macOS `brew install ffmpeg` / Linux `apt install ffmpeg`
 - **tkinter**（仅 GUI 需要，Windows/macOS 官方 Python 自带）
 - untrunc（可选，仅 moov-inject 失败时兜底）
+
+> 探测顺序：系统 PATH → `imageio-ffmpeg` 自带二进制。
+> 所以在 CI 或精简容器里 `pip install imageio-ffmpeg` 就能直接跑。
 
 自检环境：
 
