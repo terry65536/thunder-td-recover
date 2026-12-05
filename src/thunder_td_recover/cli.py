@@ -12,7 +12,7 @@ from . import __version__
 from .container import detect_container, probe_mp4
 from .layout import analyze
 from .recover import RecoveryStrategy, choose_strategy, recover
-from .utils import have_ffmpeg, have_ffprobe, human_bytes
+from .utils import have_ffprobe, human_bytes
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -195,21 +195,32 @@ def _doctor() -> int:
     print(f"  Python        : {sys.version.split()[0]}")
     print(f"  平台          : {sys.platform}")
 
-    for name, checker in (("ffmpeg", have_ffmpeg), ("ffprobe", have_ffprobe)):
-        mark = "[✓]" if checker() else "[✗]"
-        detail = ""
-        if checker():
-            from .utils import run
-            rc, log = run([name, "-version"], timeout=30)
-            first = log.splitlines()[0] if log else ""
-            detail = first[:60]
-        else:
-            detail = "未安装 —— 强烈建议安装（brew install ffmpeg / winget install Gyan.FFmpeg）"
-        print(f"  {name:<14}: {mark} {detail}")
+    from .utils import find_ffmpeg, run
+
+    exe = find_ffmpeg()
+    if exe:
+        rc, log = run([exe, "-version"], timeout=30)
+        first = log.splitlines()[0] if log else ""
+        print(f"  ffmpeg        : [✓] {first[:62]}")
+        print(f"  ffmpeg 路径   : {exe}")
+    else:
+        print("  ffmpeg        : [✗] 未找到")
+        print("                  安装方式:")
+        print("                    pip install imageio-ffmpeg   (跨平台, 自带二进制)")
+        print("                    winget install Gyan.FFmpeg   (Windows)")
+        print("                    brew install ffmpeg           (macOS)")
+        print("                    apt install ffmpeg             (Linux)")
+
+    if have_ffprobe():
+        rc, log = run(["ffprobe", "-version"], timeout=30)
+        first = log.splitlines()[0] if log else ""
+        print(f"  ffprobe       : [✓] {first[:62]}")
+    else:
+        print("  ffprobe       : [·] 未安装（可选，仅用于辅助诊断）")
 
     from .utils import which
     exe = which("untrunc")
-    print(f"  {'untrunc':<14}: {'[✓]' if exe else '[·]'} "
+    print(f"  untrunc       : {'[✓]' if exe else '[·]'} "
           f"{'已安装' if exe else '未安装（可选，仅 moov-inject 失败时需要）'}")
 
     print("=" * 66)

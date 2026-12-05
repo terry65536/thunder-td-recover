@@ -21,7 +21,7 @@ from .container import (
     probe_mp4,
 )
 from .layout import LAYOUT_SCATTERED, LayoutInfo
-from .utils import have_ffmpeg, human_bytes, run
+from .utils import find_ffmpeg, have_ffmpeg, human_bytes, run
 
 
 class RecoveryStrategy(str, Enum):
@@ -56,6 +56,15 @@ class RecoverResult:
 # --------------------------------------------------------------- 工具
 
 
+def _ffmpeg() -> str:
+    """返回 ffmpeg 可执行文件路径（优先系统 PATH，其次 imageio-ffmpeg 自带）。"""
+    exe = find_ffmpeg()
+    if not exe:
+        return "ffmpeg"   # 交给 run() 报"命令不存在"
+    return exe
+
+
+
 def probe_real_duration(path: str) -> float | None:
     """探测实际可解码的时长（而非容器声明的时长）。
 
@@ -67,7 +76,7 @@ def probe_real_duration(path: str) -> float | None:
     if not have_ffmpeg():
         return None
     rc, log = run([
-        "ffmpeg", "-hide_banner", "-nostats",
+        _ffmpeg(), "-hide_banner", "-nostats",
         "-i", path, "-map", "0:v:0", "-f", "null", "-",
     ], timeout=3600)
     matches = re.findall(r"time=(\d+):(\d+):(\d+(?:\.\d+)?)", log)
@@ -149,7 +158,7 @@ def strategy_ffmpeg(src: str, out: str, start: int, end: int) -> tuple[bool, str
         start, end = 0, None
 
     cmd = [
-        "ffmpeg", "-hide_banner", "-loglevel", "warning",
+        _ffmpeg(), "-hide_banner", "-loglevel", "warning",
         "-err_detect", "ignore_err",
         "-fflags", "+genpts+discardcorrupt",
     ]
@@ -183,7 +192,7 @@ def strategy_scattered(src: str, out: str, start: int, end: int) -> tuple[bool, 
     if not have_ffmpeg():
         return False, "ffmpeg 未安装"
     rc, log = run([
-        "ffmpeg", "-hide_banner", "-loglevel", "warning",
+        _ffmpeg(), "-hide_banner", "-loglevel", "warning",
         "-err_detect", "ignore_err",
         "-fflags", "+genpts+discardcorrupt",
         "-i", src, "-c", "copy", "-f", "mp4", "-movflags", "+faststart", "-y", out,
@@ -257,7 +266,7 @@ def strategy_moov_inject(src: str, out: str, start: int, end: int,
         return True, f"ffmpeg 不可用，已输出注入索引的中间文件（用 VLC 播放）。已重定位 {n} 个 chunk 偏移"
 
     rc, log = run([
-        "ffmpeg", "-hide_banner", "-loglevel", "warning",
+        _ffmpeg(), "-hide_banner", "-loglevel", "warning",
         "-err_detect", "ignore_err", "-fflags", "+genpts+discardcorrupt",
         "-i", tmp, "-c", "copy", "-movflags", "+faststart", "-y", out,
     ], timeout=3600)
@@ -300,7 +309,7 @@ def strategy_raw(src: str, out: str, start: int, end: int) -> tuple[bool, str]:
     if not n:
         return False, f"未找到有效 NAL 单元（{msg}）"
     rc, log = run([
-        "ffmpeg", "-hide_banner", "-loglevel", "error",
+        _ffmpeg(), "-hide_banner", "-loglevel", "error",
         "-f", "h264", "-i", raw, "-c", "copy",
         "-movflags", "+faststart", "-y", out,
     ], timeout=3600)
@@ -374,7 +383,7 @@ def _trim_to_real_duration(path: str, log: str) -> None:
     if not real or real <= 0:
         return
     rc, _ = run([
-        "ffmpeg", "-hide_banner", "-loglevel", "error",
+        _ffmpeg(), "-hide_banner", "-loglevel", "error",
         "-i", path, "-t", f"{real:.3f}", "-c", "copy",
         "-movflags", "+faststart", "-y", path + ".cut.mp4",
     ], timeout=3600)

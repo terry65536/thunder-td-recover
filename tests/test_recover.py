@@ -20,7 +20,14 @@ from thunder_td_recover.recover import (
     default_output_name,
     recover,
 )
-from thunder_td_recover.utils import have_ffmpeg
+from thunder_td_recover.utils import find_ffmpeg, have_ffmpeg
+
+
+def _ffmpeg_exe() -> str:
+    """测试里生成样本用的 ffmpeg 路径（系统优先, 否则 imageio-ffmpeg 自带）。"""
+    exe = find_ffmpeg()
+    assert exe, "需要可用的 ffmpeg"
+    return exe
 
 
 def _box(btype: bytes, payload: bytes = b"") -> bytes:
@@ -122,7 +129,7 @@ def test_cli_help(capsys):
 def test_recover_faststart_produces_playable(tmp_path):
     src = tmp_path / "full.mp4"
     subprocess.run(
-        ["ffmpeg", "-hide_banner", "-loglevel", "error",
+        [_ffmpeg_exe(), "-hide_banner", "-loglevel", "error",
          "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=10",
          "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
          "-movflags", "+faststart", "-y", str(src)],
@@ -145,7 +152,7 @@ def test_recover_faststart_produces_playable(tmp_path):
 def test_recover_scattered_keeps_timeline(tmp_path):
     src = tmp_path / "full.mp4"
     subprocess.run(
-        ["ffmpeg", "-hide_banner", "-loglevel", "error",
+        [_ffmpeg_exe(), "-hide_banner", "-loglevel", "error",
          "-f", "lavfi", "-i", "testsrc=size=640x480:rate=25:duration=20",
          "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
          "-movflags", "+faststart", "-y", str(src)],

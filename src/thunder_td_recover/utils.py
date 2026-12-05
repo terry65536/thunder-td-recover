@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from typing import Sequence
@@ -36,9 +37,35 @@ def which(prog: str) -> str | None:
     return shutil.which(prog)
 
 
+def _imageio_ffmpeg() -> str | None:
+    """探测 imageio-ffmpeg 包自带的 ffmpeg 二进制。
+
+    imageio-ffmpeg 通过 PyPI 分发自带 ffmpeg，跨平台可用，
+    在没有系统 ffmpeg 的环境（如 CI runner）里是可靠的兜底。
+    """
+    try:
+        import imageio_ffmpeg
+    except Exception:
+        return None
+    try:
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return None
+    return exe if exe and os.path.exists(exe) else None
+
+
+def find_ffmpeg() -> str | None:
+    """返回可用的 ffmpeg 路径：优先系统 PATH，其次 imageio-ffmpeg。"""
+    for name in ("ffmpeg", "ffmpeg.exe"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return _imageio_ffmpeg()
+
+
 def have_ffmpeg() -> bool:
-    return bool(which("ffmpeg") or which("ffmpeg.exe"))
+    return find_ffmpeg() is not None
 
 
 def have_ffprobe() -> bool:
-    return bool(which("ffprobe") or which("ffprobe.exe"))
+    return bool(shutil.which("ffprobe") or shutil.which("ffprobe.exe"))
