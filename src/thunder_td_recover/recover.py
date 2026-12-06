@@ -480,13 +480,17 @@ def recover(src: str, out: str | None = None, reference: str | None = None,
 
 
 def default_output_name(src: str) -> str:
-    """默认输出名：去掉 .td 后缀，加 _partial.mp4。
+    """默认输出名：去掉迅雷临时后缀，加 _partial.mp4。
 
-    迅雷的临时文件可能带复合后缀（movie.mp4.td / movie.mp4.bt.td /
-    movie.mp4.!ut），必须先匹配长的，否则 .bt.td 会被截成 "movie.mp4.bt"。
+    迅雷各版本临时后缀不同：
+      迅雷 7/11 : movie.mp4.td / movie.mp4.bt.td
+      迅雷 9    : movie.mp4.xltd
+      其他      : movie.mp4.!ut / movie.mp4.td2
+
+    必须先匹配长的复合后缀，否则 .xltd/.bt.td 会被截错。
     """
     base = os.path.basename(src)
-    for ext in (".bt.td", ".!ut", ".td2", ".td"):
+    for ext in (".xltd", ".bt.td", ".xltd.cfg", ".!ut", ".td2", ".td"):
         if base.lower().endswith(ext):
             base = base[: -len(ext)]
             break
