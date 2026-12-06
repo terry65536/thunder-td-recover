@@ -48,6 +48,8 @@ pip install -e .
   - `pip install imageio-ffmpeg` —— 跨平台、自带二进制，无需系统包管理器
   - 或装系统版本：Windows `winget install Gyan.FFmpeg` / macOS `brew install ffmpeg` / Linux `apt install ffmpeg`
 - **tkinter**（仅 GUI 需要，Windows/macOS 官方 Python 自带）
+- **tkinterdnd2**（仅 GUI 拖拽需要）—— 装了才能拖文件；不装也能粘贴路径
+  - `pip install ".[gui]"` 或单独 `pip install tkinterdnd2`
 - untrunc（可选，仅 moov-inject 失败时兜底）
 
 > 探测顺序：系统 PATH → `imageio-ffmpeg` 自带二进制。
@@ -69,10 +71,21 @@ tdrecover doctor
 tdrecover-gui
 ```
 
-界面分三步：**选文件 → 分析 → 恢复**。分析结果会直接告诉你这个 `.td` 属于哪种情况、建议用哪个策略、能看多少。
+界面分三步：**选文件 → 分析 → 恢复**。分析结果会直接告诉你这个临时文件属于哪种情况、建议用哪个策略、能看多少。
+
+**三种导入方式，任选其一：**
+
+1. **拖拽** —— 把文件直接拖进「临时文件」输入框（需 `pip install tkinterdnd2`，已包含在 GUI 依赖里）
+2. **粘贴** —— 复制文件路径后 `Ctrl+V` 粘进输入框，按回车或点「分析」即可
+3. **浏览** —— 点「浏览…」按钮选文件
+
+三个输入框（临时文件 / 输出文件 / 参考文件）都支持拖拽和粘贴。文件对话框同时显示 `.td` 和 `.xltd`。
+
+> **迅雷版本与后缀**：迅雷 7/11 用 `.td`，迅雷 9 用 `.xltd`，两者都支持。
+> 复合后缀如 `movie.mp4.bt.td`、`movie.mp4.xltd` 也能正确推导出输出名。
 
 <p align="center">
-  <em>选文件 → 看分析报告 → 一键恢复</em>
+  <em>拖拽或粘贴 → 看分析报告 → 一键恢复</em>
 </p>
 
 ### 命令行
