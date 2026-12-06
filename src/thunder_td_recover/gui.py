@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import queue
+import re
 import threading
 import tkinter as tk
 import traceback
@@ -17,11 +18,38 @@ from typing import Any
 from . import __version__
 from .container import detect_container, probe_mp4
 from .layout import analyze
-from .recover import RecoveryStrategy, choose_strategy, recover
+from .recover import RecoveryStrategy, choose_strategy, default_output_name, recover
 from .utils import human_bytes
 
+# 拖拽支持：tkinterdnd2 是可选依赖，缺失时自动降级为"可粘贴路径"模式。
+try:
+    from tkinterdnd2 import DND_FILES, TkinterDnD
+except ImportError:  # pragma: no cover - 取决于用户环境
+    DND_FILES = None
+    TkinterDnD = None
 
-class TdRecoverApp(tk.Tk):
+_BASE_TK = TkinterDnD.Tk if TkinterDnD is not None else tk.Tk
+
+# 迅雷临时文件后缀（迅雷 7/11 用 .td，迅雷 9 用 .xltd）
+TEMP_SUFFIXES = (".xltd", ".bt.td", ".!ut", ".td2", ".td")
+
+FILE_TYPES = [
+    ("迅雷临时文件 (.td/.xltd)", "*.td *.xltd *.td2 *.!ut"),
+    ("所有文件", "*.*"),
+]
+
+
+def _clean_dropped_path(data: str) -> str:
+    """解析 tkDnD 投下的路径串（含空格的路径用花括号包裹）。"""
+    data = data.strip()
+    for braced, plain in re.findall(r"\{([^}]+)\}|(\S+)", data):
+        candidate = braced or plain
+        if candidate and os.path.exists(candidate):
+            return candidate
+    return os.path.normpath(data.strip("{}")) if data else ""
+
+
+class TdRecoverApp(_BASE_TK):
     """tdrecover 图形界面主窗口。"""
 
     def __init__(self) -> None:
@@ -67,7 +95,7 @@ class TdRecoverApp(tk.Tk):
         header.columnconfigure(0, weight=1)
         ttk.Label(header, text="迅雷临时文件恢复工具",
                   style="Title.TLabel").grid(row=0, column=0, sticky="w")
-        ttk.Label(header, text="从 .td 临时文件中恢复已下载的可播放片段",
+        ttk.Label(header, text="从 .td / .xltd 临时文件中恢复已下载的可播放片段",
                   style="TLabel").grid(row=1, column=0, sticky="w", pady=(2, 0))
         ttk.Button(header, text="环境自检", command=self._on_doctor).grid(
             row=0, column=1, rowspan=2, padx=(10, 0))
@@ -77,26 +105,41 @@ class TdRecoverApp(tk.Tk):
         fs.grid(row=1, column=0, sticky="ew", pady=(12, 0))
         fs.columnconfigure(1, weight=1)
 
-        ttk.Label(fs, text=".td 文件:").grid(row=0, column=0, sticky="w")
+        ttk.Label(fs, text="临时文件:").grid(row=0, column=0, sticky="w")
         self._td_var = tk.StringVar()
-        ttk.Entry(fs, textvariable=self._td_var, state="readonly").grid(
-            row=0, column=1, sticky="ew", padx=6)
+        self._td_entry = ttk.Entry(fs, textvariable=self._td_var)
+        self._td_entry.grid(row=0, column=1, sticky="ew", padx=6)
+        self._td_var.trace_add("write", lambda *_: self._on_path_typed("td"))
+        self._td_entry.bind("<Return>", lambda *_: self._apply_typed_path("td"))
+        self._td_entry.bind("<FocusOut>", lambda *_: self._apply_typed_path("td"))
         ttk.Button(fs, text="浏览…", command=self._on_pick_td).grid(row=0, column=2)
         ttk.Button(fs, text="分析", command=self._on_analyze).grid(row=0, column=3, padx=(6, 0))
 
         ttk.Label(fs, text="输出文件:").grid(row=1, column=0, sticky="w", pady=(8, 0))
         self._out_var = tk.StringVar()
-        ttk.Entry(fs, textvariable=self._out_var, state="readonly").grid(
-            row=1, column=1, sticky="ew", padx=6, pady=(8, 0))
+        self._out_entry = ttk.Entry(fs, textvariable=self._out_var)
+        self._out_entry.grid(row=1, column=1, sticky="ew", padx=6, pady=(8, 0))
+        self._out_var.trace_add("write", lambda *_: self._on_path_typed("out"))
         ttk.Button(fs, text="另存为…", command=self._on_pick_out).grid(row=1, column=2, pady=(8, 0))
 
         ttk.Label(fs, text="参考文件:").grid(row=2, column=0, sticky="w", pady=(8, 0))
         self._ref_var = tk.StringVar()
-        ttk.Entry(fs, textvariable=self._ref_var, state="readonly").grid(
-            row=2, column=1, sticky="ew", padx=6, pady=(8, 0))
+        self._ref_entry = ttk.Entry(fs, textvariable=self._ref_var)
+        self._ref_entry.grid(row=2, column=1, sticky="ew", padx=6, pady=(8, 0))
+        self._ref_var.trace_add("write", lambda *_: self._on_path_typed("ref"))
+        self._ref_entry.bind("<Return>", lambda *_: self._apply_typed_path("ref"))
+        self._ref_entry.bind("<FocusOut>", lambda *_: self._apply_typed_path("ref"))
         ttk.Button(fs, text="浏览…", command=self._on_pick_ref).grid(row=2, column=2, pady=(8, 0))
         ttk.Label(fs, text="（MP4 索引缺失时需要，同源同编码参数的完整文件）",
                   style="TLabel").grid(row=2, column=3, sticky="w", padx=(6, 0))
+
+        hint = ("提示：可直接粘贴路径，或把文件拖进上面的输入框"
+                if DND_FILES is not None else
+                "提示：可直接粘贴路径（装 pip install tkinterdnd2 可开启拖拽）")
+        ttk.Label(fs, text=hint, style="TLabel").grid(
+            row=3, column=0, columnspan=4, sticky="w", pady=(8, 0))
+
+        self._register_drop_targets()
 
         # ---- 分析结果 + 日志 ----
         mid = ttk.Frame(root)
@@ -116,7 +159,7 @@ class TdRecoverApp(tk.Tk):
                                     command=self._info_text.yview)
         info_scroll.grid(row=0, column=1, sticky="ns")
         self._info_text.configure(yscrollcommand=info_scroll.set)
-        self._info_text.insert("1.0", "选择 .td 文件后点击「分析」查看详情。")
+        self._info_text.insert("1.0", "拖入文件、粘贴路径，或点击「浏览…」选择。")
 
         log_frame = ttk.LabelFrame(mid, text="3. 执行日志", padding=10)
         log_frame.grid(row=0, column=1, sticky="nsew", padx=(10, 0))
@@ -199,27 +242,94 @@ class TdRecoverApp(tk.Tk):
         self._progress.stop()
         self._start_btn.config(state="normal")
 
+    # -------------------------------------------------------- 拖拽 / 粘贴
+
+    def _register_drop_targets(self) -> None:
+        """给三个输入框注册拖放目标。tkinterdnd2 缺失时静默跳过。"""
+        if DND_FILES is None:
+            return
+        targets = {
+            "td": self._td_entry,
+            "out": self._out_entry,
+            "ref": self._ref_entry,
+        }
+        for kind, widget in targets.items():
+            try:
+                widget.drop_target_register(DND_FILES)
+                widget.dnd_bind("<<Drop>>", lambda ev, k=kind: self._on_drop(ev, k))
+            except (AttributeError, tk.TclError):
+                continue
+
+    def _on_drop(self, event: Any, kind: str) -> None:
+        """拖入文件后自动填充对应输入框。"""
+        path = _clean_dropped_path(getattr(event, "data", "") or "")
+        if not path:
+            return
+        if kind == "td":
+            self._accept_td(path)
+        elif kind == "ref":
+            self._reference_path = path
+            self._ref_var.set(path)
+            self._log(f"参考文件: {path}")
+        else:
+            self._output_path = path
+            self._out_var.set(path)
+            self._log(f"输出路径: {path}")
+
+    def _on_path_typed(self, kind: str) -> None:
+        """输入框内容变化时同步内部路径状态（粘贴也会触发）。"""
+        var = {"td": self._td_var, "out": self._out_var, "ref": self._ref_var}[kind]
+        raw = var.get().strip().strip('"').strip("'")
+        if kind == "td":
+            self._td_path = raw or None
+        elif kind == "out":
+            self._output_path = raw or None
+        else:
+            self._reference_path = raw or None
+
+    def _apply_typed_path(self, kind: str) -> None:
+        """回车/失焦时校验粘贴进来的路径，并自动推导输出路径。"""
+        var = self._td_var if kind == "td" else (self._out_var if kind == "out" else self._ref_var)
+        raw = var.get().strip().strip('"').strip("'")
+        if not raw:
+            return
+        if kind == "td":
+            if not os.path.exists(raw):
+                self._log(f"[!] 路径不存在: {raw}")
+                return
+            self._accept_td(raw)
+        elif kind == "ref":
+            if not os.path.exists(raw):
+                self._log(f"[!] 参考文件不存在: {raw}")
+                return
+            self._reference_path = raw
+            var.set(raw)
+            self._log(f"参考文件: {raw}")
+        else:
+            self._output_path = raw
+            var.set(raw)
+
+    def _accept_td(self, path: str) -> None:
+        """接受一个 .td/.xltd 文件，并自动推导输出路径。"""
+        same = self._td_path == path
+        self._td_path = path
+        self._td_var.set(path)
+        out = os.path.join(os.path.dirname(path), default_output_name(path))
+        if self._output_path != out:
+            self._output_path = out
+            self._out_var.set(out)
+        if not same:
+            self._analysis = None
+            self._info_text.delete("1.0", "end")
+            self._info_text.insert("1.0", "已选择文件，点击「分析」查看详情。")
+            self._log(f"已选择: {path}")
+
     # ------------------------------------------------------------ 事件
 
     def _on_pick_td(self) -> None:
-        path = filedialog.askopenfilename(
-            title="选择迅雷临时文件",
-            filetypes=[("迅雷临时文件", "*.td"), ("所有文件", "*.*")])
-        if not path:
-            return
-        self._td_path = path
-        self._td_var.set(path)
-        base = os.path.basename(path)
-        for ext in (".td", ".td2"):
-            if base.lower().endswith(ext):
-                base = base[: -len(ext)]
-                break
-        self._output_path = os.path.join(os.path.dirname(path), f"{base}_partial.mp4")
-        self._out_var.set(self._output_path)
-        self._analysis = None
-        self._info_text.delete("1.0", "end")
-        self._info_text.insert("1.0", "已选择文件，点击「分析」查看详情。")
-        self._log(f"已选择: {path}")
+        path = filedialog.askopenfilename(title="选择迅雷临时文件", filetypes=FILE_TYPES)
+        if path:
+            self._accept_td(path)
 
     def _on_pick_out(self) -> None:
         initial = self._out_var.get() or "output.mp4"
@@ -251,12 +361,15 @@ class TdRecoverApp(tk.Tk):
         self._log(buf.getvalue())
 
     def _on_analyze(self) -> None:
-        if not self._td_path:
-            messagebox.showinfo("提示", "请先选择 .td 文件")
-            return
-        # Tk 变量只能在主线程读取, 必须先取值再交给后台线程
+        # 直接读输入框, 保证"粘贴后立刻点分析"也能生效
+        self._apply_typed_path("td")
+        self._apply_typed_path("ref")
         path = self._td_path
+        if not path:
+            messagebox.showinfo("提示", "请先选择或粘贴 .td / .xltd 文件")
+            return
         reference = self._reference_path
+        # Tk 变量只能在主线程读取, 必须先取值再交给后台线程
         self._run_bg(self._analyze_task, path, reference)
 
     def _analyze_task(self, path: str, reference: str | None) -> dict[str, Any]:
@@ -330,15 +443,19 @@ class TdRecoverApp(tk.Tk):
         self._log("分析完成")
 
     def _on_recover(self) -> None:
-        if not self._td_path:
-            messagebox.showinfo("提示", "请先选择 .td 文件")
+        # 粘贴后可能还没触发 FocusOut, 这里主动同步一次
+        self._apply_typed_path("td")
+        self._apply_typed_path("out")
+        self._apply_typed_path("ref")
+        path = self._td_path
+        if not path:
+            messagebox.showinfo("提示", "请先选择或粘贴 .td / .xltd 文件")
             return
-        out = self._out_var.get() or self._output_path
+        out = self._out_var.get().strip() or self._output_path
         if not out:
             messagebox.showinfo("提示", "请选择输出路径")
             return
         # Tk 变量只能在主线程读取, 先取出所有参数再交给后台线程
-        path = self._td_path
         reference = self._reference_path
         strategy = self._strategy_var.get()
         best = bool(self._best_var.get())
