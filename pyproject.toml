@@ -27,6 +27,8 @@ classifiers = [
 [project.optional-dependencies]
 # imageio-ffmpeg 自带跨平台 ffmpeg 二进制, 作为没有系统 ffmpeg 时的兜底
 ffmpeg = ["imageio-ffmpeg>=0.4"]
+# tkinterdnd2 让 GUI 支持拖放文件；不装也能粘贴路径
+gui = ["tkinterdnd2>=0.3"]
 dev = ["pytest>=7.0", "ruff>=0.1", "imageio-ffmpeg>=0.4"]
 
 [project.urls]
