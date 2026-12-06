@@ -92,6 +92,13 @@ def test_choose_strategy_empty_index_uses_raw(tmp_path):
 def test_default_output_name():
     assert default_output_name("D:/x/movie.mp4.td") == "movie.mp4_partial.mp4"
     assert default_output_name("D:/x/movie.mp4.bt.td") == "movie.mp4_partial.mp4"
+    assert default_output_name("D:/x/movie.mp4.!ut") == "movie.mp4_partial.mp4"
+
+
+def test_default_output_name_xltd():
+    """迅雷 9 用 .xltd 后缀, 必须能识别。"""
+    assert default_output_name("D:/x/movie.mp4.xltd") == "movie.mp4_partial.mp4"
+    assert default_output_name("/tmp/电影.mkv.xltd") == "电影.mkv_partial.mp4"
 
 
 # ------------------------------------------------------------ CLI 冒烟
